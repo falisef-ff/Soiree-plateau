@@ -420,9 +420,11 @@ function renderLobby(a,top){
   <div class="row"><button class="ghost" id="bCopy">Copier le lien</button><span class="note" id="cpok"></span></div>
   <h2 style="margin-top:18px">Joueurs (${S.players.length}/8)</h2>
   <ul class="plist">${S.players.map(p=>`<li><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id===ME.id?' <small>(toi)</small>':''}${p.id===S.hostId?' <small>a lancé la partie</small>':''}</li>`).join('')}</ul>
+  ${amHost&&S.players.length<7?`<button class="ghost" id="bBots" style="width:100%;margin-bottom:10px">Ajouter 2 bots (partie test)</button>`:''}
   ${amHost?`<button id="bStart" style="width:100%" ${S.players.length<3?'disabled':''}>${S.players.length<3?'Il faut au moins 3 joueurs':'Commencer la partie'}</button>`:`<p><b>En attente</b> que ${esc((S.players.find(p=>p.id===S.hostId)||{}).name||'')} commence la partie…</p>`}</div>`;
   on('bCopy',()=>{navigator.clipboard?.writeText(link).then(()=>{$('cpok').textContent='Lien copié'},()=>{$('cpok').textContent=link})});
   on('bStart',()=>act({t:'start'}));
+  on('bBots',()=>{const n=document.querySelectorAll('iframe.bot').length;[['Bot Bob','b'],['Bot Zoé','z']].forEach(([nm,id],i)=>{const f=document.createElement('iframe');f.className='bot';f.title=nm;f.style.cssText='position:fixed;width:390px;height:700px;left:-9999px;top:0;border:0';f.src='index.html?p='+encodeURIComponent(S.code)+'&id='+id+(n+i)+'&n='+encodeURIComponent(nm+(n?' '+(n+i):''))+'&auto=1'+(QP.get('srv')?'&srv='+encodeURIComponent(QP.get('srv')):'');document.body.appendChild(f)});const b=$('bBots');if(b){b.disabled=true;b.textContent='Les bots arrivent…'}});
 }
 function renderGame(a,top){
   const P=S.players[S.cur]||{};const mineTurn=myTurn();
