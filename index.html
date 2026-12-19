@@ -172,14 +172,15 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 const label=c=>LAB[c.t]+(c.n?' '+c.n:'');
 const RULE=t=>DEF_RULES[t]||'';
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const QP=new URLSearchParams(location.search),DEMO=QP.get('id')?'demo-'+QP.get('id')+'-':'';
+const LS={get(k,d){k=DEMO+k;try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){k=DEMO+k;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const rid=()=>Math.random().toString(36).slice(2,10);
-const ME={id:LS.get('sp-id',null)||rid(),name:LS.get('sp-name','')};LS.set('sp-id',ME.id);
+const ME={id:QP.get('id')?'demo-'+QP.get('id')+rid().slice(0,4):LS.get('sp-id',null)||rid(),name:QP.get('n')||LS.get('sp-name','')};if(DEMO)LS.set('sp-hand',null);LS.set('sp-id',ME.id);
 const PFX='soireeplateau-v1-';
 const SITE='https://falisef-ff.github.io/Soiree-plateau/';const OFF=!/github\.io$|^127\.|localhost/.test(location.hostname);
 const SRV=(()=>{const s=new URLSearchParams(location.search).get('srv');if(!s)return {};const [host,port]=s.split(':');return {host,port:+port||9000,path:'/',secure:false}})();
 let gotState=false,CH=null,peer=null,isHost=false,conns={},hostConn=null,code='',S=null,status='',rulesOpen=false,hideHand=false,lastFlash=0,toastT=0,rolling=false;
-let H=LS.get('sp-hand',{cards:[],deal:0,drawnFor:0,bag:{}});
+let H=LS.get('sp-hand',null)||{cards:[],deal:0,drawnFor:0,bag:{}};
 const saveH=()=>LS.set('sp-hand',H);
 /* Vraies cartes de Fabien : t = texte, n = nombre d'exemplaires, fx = effet automatique */
 const REAL={
@@ -254,9 +255,9 @@ const posOf=i=>i<6?[5,i+1]:i<10?[10-i,6]:i<15?[1,15-i]:[i-13,1];
 
 /* ---------- réseau ---------- */
 function newCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ';return Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('')}
-function host(resume){
+function host(resume,force){
   status='Création de la partie…';render();
-  code=resume?resume.code:newCode();isHost=true;
+  code=resume?resume.code:force||newCode();isHost=true;
   peer=new Peer(PFX+code.toLowerCase(),SRV);
   peer.on('open',()=>{status='';
     S=resume?resume.S:{phase:'lobby',players:[{id:ME.id,name:ME.name,color:COLORS[0],pos:0,done:false,hg:0,hv:0}],cur:0,die:0,ov:null,seq:1,counter:0,finish:[],flash:null,deal:0};
@@ -482,8 +483,28 @@ function renderOv(){
 const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
 function openOv(h){$('ovc').innerHTML=h;$('ov').classList.add('show')}
 function closeOv(){$('ov').classList.remove('show')}
+/* ---------- démo : joueurs automatiques ---------- */
+if(QP.get('auto')){
+  const rnd=a=>a[Math.floor(Math.random()*a.length)];let busyBot=false;
+  const later=(f,ms)=>{busyBot=true;setTimeout(()=>{busyBot=false;try{f()}catch(e){}},ms)};
+  const botPlay=c=>{const others=S.players.filter(p=>(c.fx==='annul'||p.id!==ME.id)&&!p.done&&!(c.k==='v'&&S.shield&&S.shield[p.id]));
+    const n=Math.min(c.fx==='fox'?2:(c.tg||0),others.length);const tg=others.sort(()=>Math.random()-.5).slice(0,n).map(p=>p.id);
+    if(c.tg&&!tg.length)return;playCard(c.id,tg,null,c.o?Math.floor(Math.random()*c.o.length):null)};
+  setInterval(()=>{
+    if(busyBot||!S)return;
+    if(S.phase==='lobby'){if(S.hostId===ME.id&&S.players.length>=3)later(()=>act({t:'start'}),2500);return}
+    if(S.phase!=='play')return;
+    if(S.ov){if(S.ov.pid===ME.id)later(()=>act({t:'next'}),3500);return}
+    if(Math.random()<.04){const v=H.cards.filter(c=>c.k==='v'&&c.fx!=='imit');if(v.length)return later(()=>botPlay(rnd(v)),1200)}
+    if(myTurn()&&!S.die&&!rolling){
+      const g=H.cards.filter(c=>c.k==='g'&&c.fx!=='imit');
+      if(g.length&&Math.random()<.5)return later(()=>botPlay(rnd(g)),1800);
+      later(()=>act({t:'roll'}),1800)}
+  },700);
+}
+if(QP.get('host')&&!S){host(null,QP.get('host').toUpperCase())}
+else if(QP.get('p')&&QP.get('id')&&!S){setTimeout(()=>join(QP.get('p')),2500)}
 render();
-
 }
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
