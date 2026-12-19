@@ -154,8 +154,8 @@ const REAL={
   {t:'Avance de 4 cases.',fx:'self',v:4},
   {t:'Avance de 2 cases.',fx:'self',v:2},
   {t:'Mine : pose cette carte sur ta case actuelle. Le prochain autre joueur qui arrive dessus recule de 5 cases.',fx:'mine'},
-  {t:'Pause clop : fais une pause clop, ou pioche une carte.'},
-  {t:'Cigarette : on te donne une cigarette, et c\'est tout. Si tu ne fumes pas, pioche une carte.'},
+  {t:'Pause clop : fais une pause clop, ou pioche une carte.',n:2,fx:'opt',o:['Je fais la pause clop','Je pioche une carte']},
+  {t:'Cigarette : on te donne une cigarette, et c\'est tout. Si tu ne fumes pas, pioche une carte.',fx:'opt',o:['Je prends la cigarette','Je pioche une carte']},
   {t:'Recule de 8 : fais reculer le joueur de ton choix de 8 cases.',fx:'back',v:8,tg:1},
   {t:'Recule de 6 : fais reculer le joueur de ton choix de 6 cases.',fx:'back',v:6,tg:1},
   {t:'Titubage : fais reculer un joueur d\'autant de cases que le compteur. Le compteur revient à 0.',fx:'tit',tg:1},
@@ -175,9 +175,9 @@ const REAL={
   {t:'Dé magique : à jouer avant de lancer. Ton dé te fait avancer et fait reculer du même nombre le joueur de ton choix.',fx:'magic',tg:1}],
  v:[]};
 const EXAMPLES={g:false,v:true}; /* passer v à false quand toutes les violettes sont là */
-const POOL={};for(const k of ['g','v']){POOL[k]=[];for(const c of REAL[k])for(let i=0;i<(c.n||1);i++)POOL[k].push({t:c.t,fx:c.fx||'',v:c.v||0,tg:c.tg||0});if(EXAMPLES[k]||!POOL[k].length)for(const t of DECK[k].cards)POOL[k].push({t,fx:'',v:0,tg:0})}
+const POOL={};for(const k of ['g','v']){POOL[k]=[];for(const c of REAL[k])for(let i=0;i<(c.n||1);i++)POOL[k].push({t:c.t,fx:c.fx||'',v:c.v||0,tg:c.tg||0,o:c.o||null});if(EXAMPLES[k]||!POOL[k].length)for(const t of DECK[k].cards)POOL[k].push({t,fx:'',v:0,tg:0})}
 const pick=k=>{let b=H.bag[k];if(!b||!b.length||b.some(i=>i>=POOL[k].length)){b=POOL[k].map((_,i)=>i);for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}H.bag[k]=b}return POOL[k][b.pop()]};
-const addCard=k=>{const c=pick(k);H.cards.push({k,t:c.t,fx:c.fx,v:c.v,tg:c.tg,id:rid()})};
+const addCard=k=>{const c=pick(k);H.cards.push({k,t:c.t,fx:c.fx,v:c.v,tg:c.tg,o:c.o,id:rid()})};
 const me=()=>S&&S.players.find(p=>p.id===ME.id);
 const myTurn=()=>S&&S.phase==='play'&&S.players[S.cur]&&S.players[S.cur].id===ME.id;
 const sendCounts=()=>act({t:'hand',g:H.cards.filter(c=>c.k==='g').length,v:H.cards.filter(c=>c.k==='v').length});
@@ -263,6 +263,7 @@ function applyCard(P,m){
   case 'tit':S.counter=0;return T.map(t=>`${t.name} recule de ${cs(c)}${moveP(t,-c)}. Compteur à 0.`).join(' ');
   case 'dd':{const a=D(),b=D();let s=`Premier dé : ${a}, ${P.name} avance${moveP(P,a)}.`;T.forEach(t=>{s+=` Second dé : ${b}, ${t.name} recule${moveP(t,-b)}.`});return s}
   case 'immo':T.forEach(t=>S.skip[t.id]=true);return T.map(t=>`Le prochain lancer de ${t.name} est annulé.`).join(' ');
+  case 'opt':return m.opt?`${P.name} : « ${String(m.opt).slice(0,60)} ».`:'';
   case 'imit':return m.copy?`Copie la carte violette : « ${String(m.copy).slice(0,200)} »`:'';
   case 'pal':T.forEach(t=>S.draws.push({seq:++S.seq,pid:t.id,k:'g',n:1}));S.draws=S.draws.slice(-30);return `${P.name} et ${T.map(t=>t.name).join(', ')} piochent une carte.`;
   case 'tour':S.counter=0;return `Tout le monde sauf ${P.name} boit ${c} gorgée${c>1?'s':''} ! Compteur à 0.`;
@@ -346,16 +347,18 @@ function renderGame(a,top){
   const drawMine=k=>{if(!me())return;addCard(k);saveH();sendCounts();hideHand=false;render()};
   on('dg',()=>drawMine('g'));on('dv',()=>drawMine('v'));
   a.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const c=H.cards.find(c=>c.id===b.dataset.play);if(!c)return;
-    if(c.tg||c.fx==='imit'){CH={id:c.id,sel:[]};renderOv();return}playCard(c.id,[])});
+    if(c.tg||c.fx==='imit'||c.fx==='opt'){CH={id:c.id,sel:[]};renderOv();return}playCard(c.id,[])});
 }
-function playCard(id,tg,copy){const i=H.cards.findIndex(c=>c.id===id);if(i<0)return;const c=H.cards.splice(i,1)[0];
+function playCard(id,tg,copy,opt){const i=H.cards.findIndex(c=>c.id===id);if(i<0)return;const c=H.cards.splice(i,1)[0];if(c.fx==='opt'&&opt===1)addCard('g');
   if(c.fx==='drawV')addCard('v');if(c.fx==='draw2'){addCard('g');addCard('g')}if(c.fx==='pal')addCard('g');
   if(c.fx==='imit'&&copy)H.cards.push({k:'v',t:copy,fx:'',v:0,tg:0,id:rid()});
-  hideHand=false;CH=null;saveH();act({t:'play',k:c.k,text:c.t,fx:c.fx,v:c.v,tg,copy});sendCounts();render()}
+  hideHand=false;CH=null;saveH();act({t:'play',k:c.k,text:c.t,fx:c.fx,v:c.v,tg,copy,opt:c.o&&opt!=null?c.o[opt]:''});sendCounts();render()}
 function renderOv(){
   if(rulesOpen){openOv(`<h2>Règles des cases</h2>${['donne','bois','pioche','quiz','chif','clap','busy'].map(t=>`<div class="rl"><div class="ovic sm">${ICON[t]}</div><b>${LAB[t]}</b><br>${esc(t==='donne'?'Distribue le nombre de gorgées indiqué aux joueurs de ton choix.':t==='bois'?'Bois le nombre de gorgées indiqué.':t==='pioche'?'Pioche le nombre de cartes vertes indiqué : elles arrivent dans ta main.':RULE(t))}</div>`).join('')}
     <p class="note">Dé de 1 à 8. Le premier qui atteint l'arrivée gagne, les autres continuent pour le classement. Cartes vertes : seulement pendant ton tour. Cartes violettes : à tout moment. Le compteur de la chope monte de 1 à chaque fin de tour.</p><button id="rc" style="width:100%">Fermer</button>`);on('rc',()=>{rulesOpen=false;renderOv()});return}
   if(CH&&S&&S.phase==='play'){const c=H.cards.find(x=>x.id===CH.id);if(!c){CH=null;return renderOv()}
+    if(c.fx==='opt'&&c.o){openOv(`<h2>Que fais-tu ?</h2><p>${esc(c.t)}</p>${c.o.map((t,i)=>`<button class="pickv" style="background:var(--grn);box-shadow:0 3px 0 #0f5e34" data-op="${i}">${esc(t)}</button>`).join('')}<button class="ghost" id="chx" style="width:100%;margin-top:12px">Annuler</button>`);
+      document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>playCard(c.id,[],null,+b.dataset.op));on('chx',()=>{CH=null;renderOv()});return}
     if(c.fx==='imit'){const L=S.playedV||[];openOv(`<h2>Imitation</h2><p>Choisis la carte violette à copier :</p>${L.length?L.map((t,i)=>`<button class="pickv" data-cp="${i}">${esc(t)}</button>`).join(''):'<p class="note">Aucune carte violette n\'a encore été jouée.</p>'}<button class="ghost" id="chx" style="width:100%;margin-top:12px">Annuler</button>`);
       document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>playCard(c.id,[],L[+b.dataset.cp]));on('chx',()=>{CH=null;renderOv()});return}
     const others=S.players.filter(p=>p.id!==ME.id&&!p.done),need=Math.min(c.tg,others.length);
