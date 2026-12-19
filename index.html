@@ -177,7 +177,7 @@ const REAL={
   {t:'Trèfle à 4 feuilles : à jouer avant de lancer. Tu relances jusqu\'à faire au moins 6.',fx:'clover'},
   {t:'Dé 4 : à jouer avant de lancer. Tu lances un dé à 4 faces en plus de ton dé à 8 faces.',fx:'d4'},
   {t:'Dé 12 : à jouer avant de lancer. Tu lances un dé à 12 faces au lieu du dé à 8 faces.',fx:'d12'},
-  {t:'Tout double : à jouer avant de lancer. Tu relances et additionnes jusqu\'à faire un 1 ou un 8.',fx:'all'},
+  {t:'Quitte ou double : à jouer avant de lancer. Tu relances jusqu\'à faire un 1 ou un 8, et tu avances de ce 1 ou de ce 8.',fx:'all'},
   {t:'Turbo : avance de 5 cases.',fx:'self',v:5},
   {t:'Petit coup de pouce : pioche 1 carte, donne 1 gorgée et avance d\'1 case.',fx:'pouce'}],
  v:[]};
@@ -226,14 +226,17 @@ function hostHandle(m,c){
   case 'roll':{if(S.phase!=='play'||S.ov||rolling||!P||S.players[S.cur]!==P)return;
     const D=(f=8)=>1+Math.floor(Math.random()*f);S.rolled=++S.seq;FX(S);let d=D();
     if(S.skip[P.id]){delete S.skip[P.id];S.die=d;S.ov={seq:++S.seq,pid:P.id,name:P.name,pos:P.pos,t:'immo',n:0};broadcast();return}
-    if(S.best[P.id]){delete S.best[P.id];S.mod[P.id]=S.mod[P.id]||'best'}
-    const md=S.mod[P.id];delete S.mod[P.id];const R=[d],more=c=>{while(c(R[R.length-1])&&R.length<40)R.push(D())},sum=()=>R.reduce((a,b)=>a+b,0);
-    if(md==='best'){R.push(D());d=Math.max(...R);flash(P,'g','Relance',`Dés : ${R.join(' et ')}, garde ${d}.`)}
-    else if(md==='hm'){more(x=>x<=3);d=sum();flash(P,'g','Heureux malheureux',`Dés : ${R.join(' + ')} = ${d}.`)}
-    else if(md==='clover'){more(x=>x<6);d=R[R.length-1];flash(P,'g','Trèfle à 4 feuilles',`Dés : ${R.join(', ')}, avance de ${d}.`)}
-    else if(md==='d4'){const q=D(4);d+=q;flash(P,'g','Dé 4',`Dé 8 : ${R[0]} + dé 4 : ${q} = ${d}.`)}
-    else if(md==='d12'){d=D(12);flash(P,'g','Dé 12',`Dé 12 : ${d}.`)}
-    else if(md==='all'){more(x=>x!==1&&x!==8);d=sum();flash(P,'g','Tout double',`Dés : ${R.join(' + ')} = ${d}.`)}
+    if(S.best[P.id]){delete S.best[P.id];S.mod[P.id]=[].concat(S.mod[P.id]||[],'best')}
+    const L=[].concat(S.mod[P.id]||[]);delete S.mod[P.id];
+    if(L.length){const raw=[],f=L.includes('d12')?12:8,plus4=L.includes('d4');
+      let g=()=>{const a=D(f);if(plus4){const b=D(4);raw.push(a+'+'+b);return a+b}raw.push(a);return a};
+      for(const x of L){const pv=g;let n=0;
+        if(x==='best')g=()=>Math.max(pv(),pv());
+        else if(x==='hm')g=()=>{let s=0,r;do{r=pv();s+=r}while(r<=3&&++n<40);return s};
+        else if(x==='clover')g=()=>{let r;do{r=pv()}while(r<6&&++n<40);return r};
+        else if(x==='all')g=()=>{let r;do{r=pv()}while(r!==1&&r!==8&&++n<60);return r}}
+      d=g();const NM={best:'Relance',hm:'Heureux malheureux',clover:'Trèfle à 4 feuilles',d4:'Dé 4',d12:'Dé 12',all:'Quitte ou double'};
+      flash(P,'g',L.map(x=>NM[x]).join(' + '),`Dés : ${raw.join(', ')} → avance de ${d}.`)}
     rolling=true;S.die=d;const target=Math.min(17,P.pos+d);broadcast();
     const step=()=>{if(P.pos<target){P.pos++;broadcast();setTimeout(step,300)}else{rolling=false;
       const mt=S.magic[P.id];if(mt){delete S.magic[P.id];const T=S.players.find(q=>q.id===mt);if(T){const r=moveP(T,-d);flash(P,'g','Dé magique',`${T.name} recule de ${cs(d)}${r}.`)}}
@@ -284,8 +287,7 @@ function applyCard(P,m){
   case 'sino':S.counter=0;return `${P.name} distribue ${c} gorgée${c>1?'s':''}. Compteur à 0.`;
   case 'drunk':S.counter=0;return T.map(t=>`${t.name} boit ${c} gorgée${c>1?'s':''}. Compteur à 0.`).join(' ');
   case 'shell':{const run=S.players.filter(q=>!q.done);if(!run.length)return '';const f=run.reduce((a,b)=>b.pos>a.pos?b:a);return `${f.name}, en tête, recule de 8 cases${moveP(f,-8)}.`}
-  case 'best':S.mod[P.id]='best';return 'Son prochain dé sera lancé deux fois.';
-  case 'hm':case 'clover':case 'd4':case 'd12':case 'all':S.mod[P.id]=m.fx;return 'Son prochain lancer de dé est spécial.';
+  case 'best':case 'hm':case 'clover':case 'd4':case 'd12':case 'all':S.mod[P.id]=[].concat(S.mod[P.id]||[],m.fx);return S.mod[P.id].length>1?`Cumulé avec ses autres cartes de dé (${S.mod[P.id].length}).`:'Son prochain lancer de dé est spécial.';
   case 'pouce':return `${P.name} pioche 1 carte, donne 1 gorgée et avance d'1 case${moveP(P,1)}.`;
   case 'magic':if(T[0])S.magic[P.id]=T[0].id;return T[0]?`Son prochain dé fera aussi reculer ${T[0].name}.`:'';
   default:return ''}
