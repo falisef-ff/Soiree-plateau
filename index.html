@@ -214,14 +214,42 @@ const REAL={
   {t:'Quitte ou double : à jouer avant de lancer. Tu relances jusqu\'à faire un 1 ou un 8, et tu avances de ce 1 ou de ce 8.',fx:'all'},
   {t:'Turbo : avance de 5 cases.',fx:'self',v:5},
   {t:'Petit coup de pouce : pioche 1 carte, donne 1 gorgée et avance d\'1 case.',fx:'pouce'}],
- v:[]};
-const EXAMPLES={g:false,v:true}; /* passer v à false quand toutes les violettes sont là */
+ v:[
+  {t:'Jeu au choix : lance le mini-jeu de ton choix.',fx:'game',o:['Chiffoutis','Clap','Buzzy','Vrai ou faux']},
+  {t:'Complice : le joueur de ton choix subit la même peine que toi (il recule d\'autant que ton dernier recul).',fx:'compl',tg:1},
+  {t:'Bon copain : désigne un joueur. Vous piochez tous les deux une carte, toi en premier.',fx:'pal',tg:1},
+  {t:'Double impact : fais reculer 2 joueurs de 2 cases.',fx:'back',v:2,tg:2},
+  {t:'Berserker : si c\'est la seule carte que tu joues pendant ton tour, aucune carte violette ne peut te viser jusqu\'à ton prochain tour.',fx:'berserk'},
+  {t:'Carapace bleue : le premier de la course recule de 8 cases.',fx:'shell'},
+  {t:'Inversion : au lieu de reculer, tu avances. Ton dernier recul devient une avance.',fx:'inv'},
+  {t:'Trinque ensemble : choisis un joueur avec qui trinquer. Vous buvez le nombre de gorgées que tu annonces.',fx:'trinque',tg:1},
+  {t:'Totem d\'immunité : annule la dernière carte violette qui t\'a visé.',fx:'totem'},
+  {t:'Miroir : celui qui te donne des gorgées doit les boire à ta place.'},
+  {t:'Shot : donne 1 gorgée, pioche 1 carte et avance d\'1 case.',fx:'pouce'},
+  {t:'Je paye ma tournée : tout le monde sauf toi boit autant de gorgées que le compteur. Le compteur revient à 0.',fx:'tour'},
+  {t:'Bonus : donne 4 gorgées, avance de 2 cases et pioche 1 carte.',fx:'bonus'},
+  {t:'Marche arrière : fais reculer le joueur de ton choix de 5 cases.',fx:'back',v:5,tg:1},
+  {t:'Titubage : fais reculer un joueur d\'autant de cases que le compteur. Le compteur revient à 0.',fx:'tit',tg:1},
+  {t:'Donne 5 gorgées.'},
+  {t:'Donne 8 gorgées.'},
+  {t:'Service : demande à quelqu\'un de te remplir ton verre.'},
+  {t:'Pause clop : fais une pause clop, ou pioche une carte.',fx:'opt',o:['Je fais la pause clop','Je pioche une carte']},
+  {t:'Avance de 3 cases.',fx:'self',v:3},
+  {t:'Corruption : au prochain lancer du joueur de ton choix, son dé le fait reculer au lieu d\'avancer.',fx:'corr',tg:1},
+  {t:'Annulation : annule l\'effet de la dernière carte violette sur un joueur.',fx:'annul',tg:1},
+  {t:'Copie : copie le dernier déplacement d\'un joueur.',fx:'copy',tg:1},
+  {t:'Blocage temporel : le joueur de ton choix passe son prochain tour (il n\'avance pas et ne pioche pas).',fx:'block',tg:1},
+  {t:'Je suis pas bourré : le joueur de ton choix boit autant de gorgées que le compteur. Le compteur revient à 0.',fx:'drunk',tg:1},
+  {t:'Immobilisation : le prochain lancer de dé du joueur de ton choix est annulé.',fx:'immo',tg:1},
+  {t:'Renard : prends 2 cartes au hasard chez les joueurs de ton choix (1 chez chacun, ou 2 chez le même).',fx:'fox',tg:2},
+  {t:'Ivrogne : bois 5 gorgées. S\'active dès que tu la pioches.',fx:'ivr'}]};
+const EXAMPLES={g:false,v:false}; /* passer v à false quand toutes les violettes sont là */
 const POOL={};for(const k of ['g','v']){POOL[k]=[];for(const c of REAL[k])for(let i=0;i<(c.n||1);i++)POOL[k].push({t:c.t,fx:c.fx||'',v:c.v||0,tg:c.tg||0,o:c.o||null});if(EXAMPLES[k]||!POOL[k].length)for(const t of DECK[k].cards)POOL[k].push({t,fx:'',v:0,tg:0})}
 const pick=k=>{let b=H.bag[k];if(!b||!b.length||b.some(i=>i>=POOL[k].length)){b=POOL[k].map((_,i)=>i);for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}H.bag[k]=b}return POOL[k][b.pop()]};
-const addCard=k=>{const c=pick(k);H.cards.push({k,t:c.t,fx:c.fx,v:c.v,tg:c.tg,o:c.o,id:rid()})};
+let IVR=[];const addCard=k=>{const c=pick(k);if(c.fx==='ivr'){IVR.push(c.t);return}H.cards.push({k,t:c.t,fx:c.fx,v:c.v,tg:c.tg,o:c.o,id:rid()})};
 const me=()=>S&&S.players.find(p=>p.id===ME.id);
 const myTurn=()=>S&&S.phase==='play'&&S.players[S.cur]&&S.players[S.cur].id===ME.id;
-const sendCounts=()=>act({t:'hand',g:H.cards.filter(c=>c.k==='g').length,v:H.cards.filter(c=>c.k==='v').length});
+const sendCounts=()=>{while(IVR.length)act({t:'play',k:'v',text:IVR.shift(),fx:'ivr'});act({t:'hand',g:H.cards.filter(c=>c.k==='g').length,v:H.cards.filter(c=>c.k==='v').length})};
 const posOf=i=>i<6?[5,i+1]:i<10?[10-i,6]:i<15?[1,15-i]:[i-13,1];
 
 /* ---------- réseau ---------- */
@@ -271,8 +299,9 @@ function hostHandle(m,c){
         else if(x==='all')g=()=>{let r;do{r=pv()}while(r!==1&&r!==8&&++n<60);return r}}
       d=g();const NM={best:'Relance',hm:'Heureux malheureux',clover:'Trèfle à 4 feuilles',d4:'Dé 4',d12:'Dé 12',all:'Quitte ou double'};
       flash(P,'g',L.map(x=>NM[x]).join(' + '),`Dés : ${raw.join(', ')} → avance de ${d}.`)}
-    rolling=true;S.die=d;const target=Math.min(17,P.pos+d);broadcast();
-    const step=()=>{if(P.pos<target){P.pos++;broadcast();setTimeout(step,300)}else{rolling=false;
+    const bk=S.corrupt[P.id];delete S.corrupt[P.id];if(bk)flash(P,'v','Corruption',`Le dé de ${P.name} le fait reculer de ${cs(d)} !`);
+    rolling=true;S.die=d;const target=bk?Math.max(0,P.pos-d):Math.min(17,P.pos+d);P.lastMove=bk?-d:d;if(bk)P.lastBack=d;broadcast();
+    const step=()=>{if(P.pos!==target){P.pos+=P.pos<target?1:-1;broadcast();setTimeout(step,300)}else{rolling=false;
       const mt=S.magic[P.id];if(mt){delete S.magic[P.id];const T=S.players.find(q=>q.id===mt);if(T){const r=moveP(T,-d);flash(P,'g','Dé magique',`${T.name} recule de ${cs(d)}${r}.`)}}
       land(P)}};setTimeout(step,600);return}
   case 'next':if(!S.ov||(m.id!==S.ov.pid&&m.id!==S.hostId))return;S.ov=null;nextTurn();break;
@@ -281,6 +310,7 @@ function hostHandle(m,c){
     let info='';try{info=applyCard(P,m)}catch(e){info=''}
     if(S.phase!=='end')flash(P,k,text,info);break}
   case 'hand':if(P){P.hg=m.g|0;P.hv=m.v|0}break;
+  case 'give':{FX(S);const cards=(Array.isArray(m.cards)?m.cards:[]).slice(0,3).map(c=>({k:c.k==='v'?'v':'g',t:String(c.t).slice(0,200),fx:String(c.fx||''),v:c.v|0,tg:c.tg|0,o:Array.isArray(c.o)?c.o.map(String):null}));S.draws.push({seq:++S.seq,pid:String(m.to),cards});S.draws=S.draws.slice(-30);break}
   case 'mug':S.counter=Math.max(0,S.counter+(m.d>0?1:-1));break;
   case 'lobby':if(m.id!==S.hostId)return;Object.assign(S,{phase:'lobby',ov:null,die:0});S.players.forEach(p=>{p.pos=0;p.done=false});break;
   default:return}
@@ -295,18 +325,21 @@ function land(P){
     if(left.length<=1){left.forEach(q=>{q.done=true;S.finish.push(q.name)});S.phase='end';S.ov=null;return broadcast()}}
   S.ov={seq:++S.seq,pid:P.id,name:P.name,pos:P.pos,t:c.t,n:c.n||0};broadcast();
 }
-function nextTurn(){S.counter=(S.counter||0)+1;let n=S.cur;for(let i=0;i<S.players.length;i++){n=(n+1)%S.players.length;if(!S.players[n].done)break}S.cur=n;S.die=0}
+function nextTurn(){FX(S);S.counter=(S.counter||0)+1;let n=S.cur;for(let i=0;i<S.players.length*3;i++){n=(n+1)%S.players.length;const q=S.players[n];if(q.done)continue;if(S.block[q.id]){delete S.block[q.id];flash(q,'v','Blocage temporel',`${q.name} passe son tour.`);continue}break}S.cur=n;S.die=0;delete S.shield[S.players[n].id]}
 
-function FX(S){S.mod=S.mod||{};S.mines=S.mines||[];S.skip=S.skip||{};S.best=S.best||{};S.magic=S.magic||{};S.playedV=S.playedV||[];S.draws=S.draws||[]}
+function FX(S){S.mod=S.mod||{};S.corrupt=S.corrupt||{};S.block=S.block||{};S.shield=S.shield||{};S.steals=S.steals||[];S.mines=S.mines||[];S.skip=S.skip||{};S.best=S.best||{};S.magic=S.magic||{};S.playedV=S.playedV||[];S.draws=S.draws||[]}
 function flash(P,k,text,info){S.flash={seq:++S.seq,pid:P.id,name:P.name,k,text,info:info||''}}
 function checkEnd(){const left=S.players.filter(q=>!q.done);if(left.length<=1&&S.phase==='play'){left.forEach(q=>{q.done=true;S.finish.push(q.name)});S.phase='end';S.ov=null}}
-function moveP(T,delta){if(T.done||!delta)return '';T.pos=Math.max(0,Math.min(17,T.pos+delta));let r=' (case '+(T.pos+1)+')';
+let CURK='';function moveP(T,delta){if(T.done||!delta)return '';if(CURK==='v')T.lastHit={prev:T.pos};T.lastMove=delta;if(delta<0)T.lastBack=-delta;T.pos=Math.max(0,Math.min(17,T.pos+delta));let r=' (case '+(T.pos+1)+')';
   if(T.pos===17){T.done=true;S.finish.push(T.name);checkEnd();return r+', arrivé !'}
   const mi=S.mines.findIndex(x=>x.pos===T.pos&&x.owner!==T.id);if(mi>=0){const mn=S.mines.splice(mi,1)[0];T.pos=Math.max(0,T.pos-5);r+=`, boum ! mine de ${mn.name}, recule de 5 (case ${T.pos+1})`}
   return r}
 const cs=n=>n+' case'+(n>1?'s':'');
 function applyCard(P,m){
-  const T=(m.tg||[]).map(id=>S.players.find(q=>q.id===id)).filter(Boolean);const c=S.counter||0;const D=()=>1+Math.floor(Math.random()*8);
+  CURK=m.k==='v'?'v':'';let prot='';let T=(m.tg||[]).map(id=>S.players.find(q=>q.id===id)).filter(Boolean);
+  if(CURK==='v'&&m.fx!=='annul'){const sh=T.filter(t=>S.shield[t.id]&&t.id!==P.id);if(sh.length){prot=' '+sh.map(t=>t.name).join(', ')+' est protégé (Berserker).';T=T.filter(t=>!sh.includes(t))}}
+  const out=applyFx(P,m,T);CURK='';return (out||'')+prot}
+function applyFx(P,m,T){const c=S.counter||0;const D=()=>1+Math.floor(Math.random()*8);
   switch(m.fx){
   case 'self':return `${P.name} avance de ${cs(m.v)}${moveP(P,m.v)}.`;
   case 'back':return T.map(t=>`${t.name} recule de ${cs(m.v)}${moveP(t,-m.v)}.`).join(' ');
@@ -320,7 +353,20 @@ function applyCard(P,m){
   case 'tour':S.counter=0;return `Tout le monde sauf ${P.name} boit ${c} gorgée${c>1?'s':''} ! Compteur à 0.`;
   case 'sino':S.counter=0;return `${P.name} distribue ${c} gorgée${c>1?'s':''}. Compteur à 0.`;
   case 'drunk':S.counter=0;return T.map(t=>`${t.name} boit ${c} gorgée${c>1?'s':''}. Compteur à 0.`).join(' ');
-  case 'shell':{const run=S.players.filter(q=>!q.done);if(!run.length)return '';const f=run.reduce((a,b)=>b.pos>a.pos?b:a);return `${f.name}, en tête, recule de 8 cases${moveP(f,-8)}.`}
+  case 'shell':{const run=S.players.filter(q=>!q.done&&!(CURK==='v'&&S.shield[q.id]&&q.id!==P.id));if(!run.length)return '';const f=run.reduce((a,b)=>b.pos>a.pos?b:a);return `${f.name}, en tête, recule de 8 cases${moveP(f,-8)}.`}
+  case 'game':{const code={Chiffoutis:'chif',Clap:'clap',Buzzy:'busy','Vrai ou faux':'quiz'}[m.opt];return code?`Mini-jeu : ${m.opt}. ${RULE(code)}`:''}
+  case 'compl':{const v=P.lastBack||0;P.lastBack=0;return v?T.map(t=>`${t.name} recule aussi de ${cs(v)}${moveP(t,-v)}.`).join(' '):`${P.name} n'a pas encore reculé.`}
+  case 'berserk':S.shield[P.id]=true;return `${P.name} ne peut plus être visé par une carte violette jusqu'à son prochain tour.`;
+  case 'inv':{const v=P.lastBack||0;if(!v)return `${P.name} n'a pas reculé récemment.`;P.lastBack=0;return `${P.name} avance de ${cs(v)} au lieu de reculer${moveP(P,2*v)}.`}
+  case 'trinque':return T.map(t=>`${P.name} et ${t.name} trinquent !`).join(' ');
+  case 'totem':if(P.lastHit){P.pos=P.lastHit.prev;P.lastHit=null;return `${P.name} annule la dernière carte violette (retour case ${P.pos+1}).`}return `Aucune carte violette à annuler pour ${P.name}.`;
+  case 'annul':return T.map(t=>{if(t.lastHit){t.pos=t.lastHit.prev;t.lastHit=null;return `Effet annulé pour ${t.name} (retour case ${t.pos+1}).`}return `Effet annulé pour ${t.name}.`}).join(' ');
+  case 'bonus':return `${P.name} donne 4 gorgées, pioche 1 carte et avance de 2 cases${moveP(P,2)}.`;
+  case 'corr':T.forEach(t=>S.corrupt[t.id]=true);return T.map(t=>`Le prochain dé de ${t.name} le fera reculer.`).join(' ');
+  case 'copy':return T.map(t=>{const v=t.lastMove||0;return v?`${P.name} copie le déplacement de ${t.name} (${v>0?'+':''}${v})${moveP(P,v)}.`:`${t.name} n'a pas encore bougé.`}).join(' ');
+  case 'block':T.forEach(t=>S.block[t.id]=true);return T.map(t=>`${t.name} passera son prochain tour.`).join(' ');
+  case 'fox':{const L=T.length===1?[T[0],T[0]]:T.slice(0,2);L.forEach(t=>S.steals.push({seq:++S.seq,from:t.id,to:P.id}));S.steals=S.steals.slice(-30);return `${P.name} prend une carte à ${L.map(t=>t.name).join(' et à ')}.`}
+  case 'ivr':return `${P.name} pioche Ivrogne : bois 5 gorgées !`;
   case 'best':case 'hm':case 'clover':case 'd4':case 'd12':case 'all':S.mod[P.id]=[].concat(S.mod[P.id]||[],m.fx);return S.mod[P.id].length>1?`Cumulé avec ses autres cartes de dé (${S.mod[P.id].length}).`:'Son prochain lancer de dé est spécial.';
   case 'pouce':return `${P.name} pioche 1 carte, donne 1 gorgée et avance d'1 case${moveP(P,1)}.`;
   case 'magic':if(T[0])S.magic[P.id]=T[0].id;return T[0]?`Son prochain dé fera aussi reculer ${T[0].name}.`:'';
@@ -331,7 +377,8 @@ function onState(){
   let changed=false;
   if(S.deal&&H.deal!==S.deal&&me()){H={cards:[],deal:S.deal,drawnFor:0,bag:{}};for(let i=0;i<5;i++)addCard('g');for(let i=0;i<3;i++)addCard('v');changed=true}
   if(S.ov&&S.ov.t==='pioche'&&S.ov.pid===ME.id&&H.drawnFor!==S.ov.seq){H.drawnFor=S.ov.seq;for(let i=0;i<S.ov.n;i++)addCard('g');changed=true}
-  H.drawSeen=H.drawSeen||0;for(const d of (S.draws||[]))if(d.pid===ME.id&&d.seq>H.drawSeen){H.drawSeen=d.seq;for(let i=0;i<d.n;i++)addCard(d.k);changed=true}
+  H.drawSeen=H.drawSeen||0;for(const d of (S.draws||[]))if(d.pid===ME.id&&d.seq>H.drawSeen){H.drawSeen=d.seq;if(d.cards)d.cards.forEach(c=>H.cards.push(Object.assign({},c,{id:rid()})));else for(let i=0;i<d.n;i++)addCard(d.k);changed=true}
+  H.stealSeen=H.stealSeen||0;for(const s of (S.steals||[]))if(s.from===ME.id&&s.seq>H.stealSeen){H.stealSeen=s.seq;if(H.cards.length){const c=H.cards.splice(Math.floor(Math.random()*H.cards.length),1)[0];delete c.id;act({t:'give',to:s.to,cards:[c]});changed=true}}
   if(changed){saveH();sendCounts()}
   if(!gotState){gotState=true;lastFlash=S.flash?S.flash.seq:0}
   if(S.flash&&S.flash.seq!==lastFlash){lastFlash=S.flash.seq;if(S.flash.pid!==ME.id||S.flash.info)toast(S.flash)}
@@ -400,23 +447,23 @@ function renderGame(a,top){
   const drawMine=k=>{if(!me())return;addCard(k);saveH();sendCounts();hideHand=false;render()};
   on('dg',()=>drawMine('g'));on('dv',()=>drawMine('v'));
   a.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const c=H.cards.find(c=>c.id===b.dataset.play);if(!c)return;
-    if(c.tg||c.fx==='imit'||c.fx==='opt'){CH={id:c.id,sel:[]};renderOv();return}playCard(c.id,[])});
+    if(c.tg||c.fx==='imit'||c.fx==='opt'||c.fx==='game'){CH={id:c.id,sel:[]};renderOv();return}playCard(c.id,[])});
 }
-function playCard(id,tg,copy,opt){const i=H.cards.findIndex(c=>c.id===id);if(i<0)return;const c=H.cards.splice(i,1)[0];if(c.fx==='opt'&&opt===1)addCard('g');
-  if(c.fx==='drawV')addCard('v');if(c.fx==='draw2'){addCard('g');addCard('g')}if(c.fx==='pal'||c.fx==='pouce')addCard('g');
+function playCard(id,tg,copy,opt){const i=H.cards.findIndex(c=>c.id===id);if(i<0)return;const c=H.cards.splice(i,1)[0];if(c.fx==='opt'&&opt===1)addCard(c.k);
+  if(c.fx==='drawV')addCard('v');if(c.fx==='draw2'){addCard('g');addCard('g')}if(c.fx==='pal'||c.fx==='pouce'||c.fx==='bonus')addCard('g');
   if(c.fx==='imit'&&copy)H.cards.push({k:'v',t:copy,fx:'',v:0,tg:0,id:rid()});
   hideHand=false;CH=null;saveH();act({t:'play',k:c.k,text:c.t,fx:c.fx,v:c.v,tg,copy,opt:c.o&&opt!=null?c.o[opt]:''});sendCounts();render()}
 function renderOv(){
   if(rulesOpen){openOv(`<h2>Règles des cases</h2>${['donne','bois','pioche','quiz','chif','clap','busy'].map(t=>`<div class="rl"><div class="ovic sm">${ICON[t]}</div><b>${LAB[t]}</b><br>${esc(t==='donne'?'Distribue le nombre de gorgées indiqué aux joueurs de ton choix.':t==='bois'?'Bois le nombre de gorgées indiqué.':t==='pioche'?'Pioche le nombre de cartes vertes indiqué : elles arrivent dans ta main.':RULE(t))}</div>`).join('')}
     <p class="note">Dé de 1 à 8. Le premier qui atteint l'arrivée gagne, les autres continuent pour le classement. Cartes vertes : seulement pendant ton tour. Cartes violettes : à tout moment. Le compteur de la chope monte de 1 à chaque fin de tour.</p><button id="rc" style="width:100%">Fermer</button>`);on('rc',()=>{rulesOpen=false;renderOv()});return}
   if(CH&&S&&S.phase==='play'){const c=H.cards.find(x=>x.id===CH.id);if(!c){CH=null;return renderOv()}
-    if(c.fx==='opt'&&c.o){openOv(`<h2>Que fais-tu ?</h2><p>${esc(c.t)}</p>${c.o.map((t,i)=>`<button class="pickv" style="background:var(--grn);box-shadow:0 3px 0 #0f5e34" data-op="${i}">${esc(t)}</button>`).join('')}<button class="ghost" id="chx" style="width:100%;margin-top:12px">Annuler</button>`);
+    if((c.fx==='opt'||c.fx==='game')&&c.o){openOv(`<h2>Que fais-tu ?</h2><p>${esc(c.t)}</p>${c.o.map((t,i)=>`<button class="pickv" style="background:var(--grn);box-shadow:0 3px 0 #0f5e34" data-op="${i}">${esc(t)}</button>`).join('')}<button class="ghost" id="chx" style="width:100%;margin-top:12px">Annuler</button>`);
       document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>playCard(c.id,[],null,+b.dataset.op));on('chx',()=>{CH=null;renderOv()});return}
     if(c.fx==='imit'){const L=S.playedV||[];openOv(`<h2>Imitation</h2><p>Choisis la carte violette à copier :</p>${L.length?L.map((t,i)=>`<button class="pickv" data-cp="${i}">${esc(t)}</button>`).join(''):'<p class="note">Aucune carte violette n\'a encore été jouée.</p>'}<button class="ghost" id="chx" style="width:100%;margin-top:12px">Annuler</button>`);
       document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>playCard(c.id,[],L[+b.dataset.cp]));on('chx',()=>{CH=null;renderOv()});return}
-    const others=S.players.filter(p=>p.id!==ME.id&&!p.done),need=Math.min(c.tg,others.length);
-    openOv(`<h2>Qui vises-tu ?</h2><p>${esc(c.t)}</p><div class="tgl">${others.map(p=>`<button class="tg${CH.sel.includes(p.id)?' on':''}" data-tg="${esc(p.id)}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <small>case ${p.pos+1}</small></button>`).join('')}</div>
-      <div class="row" style="margin-top:14px"><button id="chok" ${CH.sel.length===need?'':'disabled'}>Jouer la carte</button><button class="ghost" id="chx">Annuler</button></div>${need>1?`<p class="note">Choisis ${need} joueurs.</p>`:''}`);
+    const shd=p=>c.k==='v'&&c.fx!=='annul'&&S.shield&&S.shield[p.id];const others=S.players.filter(p=>(c.fx==='annul'||p.id!==ME.id)&&!p.done&&!shd(p)),need=Math.min(c.fx==='fox'?(others.length>=2?2:1):c.tg,others.length);
+    openOv(`<h2>Qui vises-tu ?</h2><p>${esc(c.t)}</p><div class="tgl">${others.map(p=>`<button class="tg${CH.sel.includes(p.id)?' on':''}" data-tg="${esc(p.id)}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <small>case ${p.pos+1}</small></button>`).join('')||'<p class="note">Personne ne peut être visé.</p>'}</div>
+      <div class="row" style="margin-top:14px"><button id="chok" ${CH.sel.length===need&&need>0?'':'disabled'}>Jouer la carte</button><button class="ghost" id="chx">Annuler</button></div>${need>1?`<p class="note">Choisis ${need} joueurs.</p>`:''}`);
     document.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{if(!CH)return;const id=b.dataset.tg;if(CH.sel.includes(id))CH.sel=CH.sel.filter(x=>x!==id);else{CH.sel.push(id);if(CH.sel.length>need)CH.sel.shift()}renderOv()});
     on('chok',()=>{if(CH)playCard(c.id,CH.sel.slice())});on('chx',()=>{CH=null;renderOv()});return}
   if(S&&S.phase==='end'){const amHost=S.hostId===ME.id;openOv(`<h2>Partie terminée</h2><ol class="rank">${S.finish.map(n=>`<li>${esc(n)}</li>`).join('')}</ol>${amHost?'<button id="again" style="width:100%">Nouvelle partie</button>':'<p class="note">Celui qui a lancé la partie peut en relancer une.</p>'}`);on('again',()=>act({t:'lobby'}));return}
