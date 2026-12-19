@@ -176,7 +176,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const rid=()=>Math.random().toString(36).slice(2,10);
 const ME={id:LS.get('sp-id',null)||rid(),name:LS.get('sp-name','')};LS.set('sp-id',ME.id);
 const PFX='soireeplateau-v1-';
-const SITE='https://falisef-ff.github.io/soiree-plateau/';const OFF=!/github\.io$|^127\.|localhost/.test(location.hostname);
+const SITE='https://falisef-ff.github.io/Soiree-plateau/';const OFF=!/github\.io$|^127\.|localhost/.test(location.hostname);
 const SRV=(()=>{const s=new URLSearchParams(location.search).get('srv');if(!s)return {};const [host,port]=s.split(':');return {host,port:+port||9000,path:'/',secure:false}})();
 let gotState=false,CH=null,peer=null,isHost=false,conns={},hostConn=null,code='',S=null,status='',rulesOpen=false,hideHand=false,lastFlash=0,toastT=0,rolling=false;
 let H=LS.get('sp-hand',{cards:[],deal:0,drawnFor:0,bag:{}});
