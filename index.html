@@ -159,20 +159,27 @@ const REAL={
   {t:'Recule de 8 : fais reculer le joueur de ton choix de 8 cases.',fx:'back',v:8,tg:1},
   {t:'Recule de 6 : fais reculer le joueur de ton choix de 6 cases.',fx:'back',v:6,tg:1},
   {t:'Titubage : fais reculer un joueur d\'autant de cases que le compteur. Le compteur revient à 0.',fx:'tit',tg:1},
-  {t:'Double dé : un premier dé te fait avancer, un second fait reculer le joueur de ton choix.',fx:'dd',tg:1},
+  {t:'Double dé : un premier dé te fait avancer, un second fait reculer le joueur de ton choix.',n:2,fx:'dd',tg:1},
   {t:'Immobilisation : le prochain lancer de dé du joueur de ton choix est annulé.',fx:'immo',tg:1},
   {t:'Double impact : fais reculer 2 joueurs de 2 cases.',fx:'back',v:2,tg:2},
-  {t:'Imitation : copie une carte violette déjà jouée. Elle remplace cette carte dans ta main.',fx:'imit'},
+  {t:'Imitation : copie une carte violette déjà jouée. Elle remplace cette carte dans ta main.',n:2,fx:'imit'},
   {t:'Bon copain : désigne un joueur. Vous piochez tous les deux une carte, toi en premier.',n:2,fx:'pal',tg:1},
   {t:'Je paye ma tournée : tout le monde sauf toi boit autant de gorgées que le compteur. Le compteur revient à 0.',fx:'tour'},
   {t:'Sinociliaphobie : distribue autant de gorgées que le compteur, à un ou plusieurs joueurs. Le compteur revient à 0.',fx:'sino'},
   {t:'Carapace bleue : le premier de la course recule de 8 cases.',fx:'shell'},
   {t:'Je suis pas bourré : le joueur de ton choix boit autant de gorgées que le compteur. Le compteur revient à 0.',fx:'drunk',tg:1},
-  {t:'Relance : à jouer avant de lancer. Ton dé est lancé deux fois et tu gardes le meilleur.',fx:'best'},
+  {t:'Relance : à jouer avant de lancer. Ton dé est lancé deux fois et tu gardes le meilleur.',n:2,fx:'best'},
   {t:'Donne 4 gorgées.'},
   {t:'Donne 6 gorgées.'},
-  {t:'Pioche 2 cartes vertes.',fx:'draw2'},
-  {t:'Dé magique : à jouer avant de lancer. Ton dé te fait avancer et fait reculer du même nombre le joueur de ton choix.',fx:'magic',tg:1}],
+  {t:'Pioche 2 cartes vertes.',n:2,fx:'draw2'},
+  {t:'Dé magique : à jouer avant de lancer. Ton dé te fait avancer et fait reculer du même nombre le joueur de ton choix.',n:2,fx:'magic',tg:1},
+  {t:'Heureux malheureux : à jouer avant de lancer. Tant que tu fais 1, 2 ou 3, tu relances et tu additionnes tout.',fx:'hm'},
+  {t:'Trèfle à 4 feuilles : à jouer avant de lancer. Tu relances jusqu\'à faire au moins 6.',fx:'clover'},
+  {t:'Dé 4 : à jouer avant de lancer. Tu lances un dé à 4 faces en plus de ton dé à 8 faces.',fx:'d4'},
+  {t:'Dé 12 : à jouer avant de lancer. Tu lances un dé à 12 faces au lieu du dé à 8 faces.',fx:'d12'},
+  {t:'Tout double : à jouer avant de lancer. Tu relances et additionnes jusqu\'à faire un 1 ou un 8.',fx:'all'},
+  {t:'Turbo : avance de 5 cases.',fx:'self',v:5},
+  {t:'Petit coup de pouce : pioche 1 carte, donne 1 gorgée et avance d\'1 case.',fx:'pouce'}],
  v:[]};
 const EXAMPLES={g:false,v:true}; /* passer v à false quand toutes les violettes sont là */
 const POOL={};for(const k of ['g','v']){POOL[k]=[];for(const c of REAL[k])for(let i=0;i<(c.n||1);i++)POOL[k].push({t:c.t,fx:c.fx||'',v:c.v||0,tg:c.tg||0,o:c.o||null});if(EXAMPLES[k]||!POOL[k].length)for(const t of DECK[k].cards)POOL[k].push({t,fx:'',v:0,tg:0})}
@@ -215,11 +222,18 @@ function hostHandle(m,c){
     break}
   case 'leave':if(S.phase==='lobby'&&P&&m.id!==S.hostId)S.players=S.players.filter(p=>p!==P);break;
   case 'start':if(m.id!==S.hostId||S.players.length<3)return;
-    S.players.forEach(p=>{p.pos=0;p.done=false});Object.assign(S,{phase:'play',cur:0,die:0,ov:null,finish:[],counter:0,deal:++S.seq,mines:[],skip:{},best:{},magic:{},playedV:[],draws:[]});break;
+    S.players.forEach(p=>{p.pos=0;p.done=false});Object.assign(S,{phase:'play',cur:0,die:0,ov:null,finish:[],counter:0,deal:++S.seq,mines:[],skip:{},best:{},mod:{},magic:{},playedV:[],draws:[]});break;
   case 'roll':{if(S.phase!=='play'||S.ov||rolling||!P||S.players[S.cur]!==P)return;
-    const D=()=>1+Math.floor(Math.random()*8);let d=D();S.rolled=++S.seq;FX(S);
+    const D=(f=8)=>1+Math.floor(Math.random()*f);S.rolled=++S.seq;FX(S);let d=D();
     if(S.skip[P.id]){delete S.skip[P.id];S.die=d;S.ov={seq:++S.seq,pid:P.id,name:P.name,pos:P.pos,t:'immo',n:0};broadcast();return}
-    if(S.best[P.id]){delete S.best[P.id];const d2=D();flash(P,'g','Relance',`Dés : ${d} et ${d2}, garde ${Math.max(d,d2)}.`);d=Math.max(d,d2)}
+    if(S.best[P.id]){delete S.best[P.id];S.mod[P.id]=S.mod[P.id]||'best'}
+    const md=S.mod[P.id];delete S.mod[P.id];const R=[d],more=c=>{while(c(R[R.length-1])&&R.length<40)R.push(D())},sum=()=>R.reduce((a,b)=>a+b,0);
+    if(md==='best'){R.push(D());d=Math.max(...R);flash(P,'g','Relance',`Dés : ${R.join(' et ')}, garde ${d}.`)}
+    else if(md==='hm'){more(x=>x<=3);d=sum();flash(P,'g','Heureux malheureux',`Dés : ${R.join(' + ')} = ${d}.`)}
+    else if(md==='clover'){more(x=>x<6);d=R[R.length-1];flash(P,'g','Trèfle à 4 feuilles',`Dés : ${R.join(', ')}, avance de ${d}.`)}
+    else if(md==='d4'){const q=D(4);d+=q;flash(P,'g','Dé 4',`Dé 8 : ${R[0]} + dé 4 : ${q} = ${d}.`)}
+    else if(md==='d12'){d=D(12);flash(P,'g','Dé 12',`Dé 12 : ${d}.`)}
+    else if(md==='all'){more(x=>x!==1&&x!==8);d=sum();flash(P,'g','Tout double',`Dés : ${R.join(' + ')} = ${d}.`)}
     rolling=true;S.die=d;const target=Math.min(17,P.pos+d);broadcast();
     const step=()=>{if(P.pos<target){P.pos++;broadcast();setTimeout(step,300)}else{rolling=false;
       const mt=S.magic[P.id];if(mt){delete S.magic[P.id];const T=S.players.find(q=>q.id===mt);if(T){const r=moveP(T,-d);flash(P,'g','Dé magique',`${T.name} recule de ${cs(d)}${r}.`)}}
@@ -246,7 +260,7 @@ function land(P){
 }
 function nextTurn(){S.counter=(S.counter||0)+1;let n=S.cur;for(let i=0;i<S.players.length;i++){n=(n+1)%S.players.length;if(!S.players[n].done)break}S.cur=n;S.die=0}
 
-function FX(S){S.mines=S.mines||[];S.skip=S.skip||{};S.best=S.best||{};S.magic=S.magic||{};S.playedV=S.playedV||[];S.draws=S.draws||[]}
+function FX(S){S.mod=S.mod||{};S.mines=S.mines||[];S.skip=S.skip||{};S.best=S.best||{};S.magic=S.magic||{};S.playedV=S.playedV||[];S.draws=S.draws||[]}
 function flash(P,k,text,info){S.flash={seq:++S.seq,pid:P.id,name:P.name,k,text,info:info||''}}
 function checkEnd(){const left=S.players.filter(q=>!q.done);if(left.length<=1&&S.phase==='play'){left.forEach(q=>{q.done=true;S.finish.push(q.name)});S.phase='end';S.ov=null}}
 function moveP(T,delta){if(T.done||!delta)return '';T.pos=Math.max(0,Math.min(17,T.pos+delta));let r=' (case '+(T.pos+1)+')';
@@ -270,7 +284,9 @@ function applyCard(P,m){
   case 'sino':S.counter=0;return `${P.name} distribue ${c} gorgée${c>1?'s':''}. Compteur à 0.`;
   case 'drunk':S.counter=0;return T.map(t=>`${t.name} boit ${c} gorgée${c>1?'s':''}. Compteur à 0.`).join(' ');
   case 'shell':{const run=S.players.filter(q=>!q.done);if(!run.length)return '';const f=run.reduce((a,b)=>b.pos>a.pos?b:a);return `${f.name}, en tête, recule de 8 cases${moveP(f,-8)}.`}
-  case 'best':S.best[P.id]=true;return 'Son prochain dé sera lancé deux fois.';
+  case 'best':S.mod[P.id]='best';return 'Son prochain dé sera lancé deux fois.';
+  case 'hm':case 'clover':case 'd4':case 'd12':case 'all':S.mod[P.id]=m.fx;return 'Son prochain lancer de dé est spécial.';
+  case 'pouce':return `${P.name} pioche 1 carte, donne 1 gorgée et avance d'1 case${moveP(P,1)}.`;
   case 'magic':if(T[0])S.magic[P.id]=T[0].id;return T[0]?`Son prochain dé fera aussi reculer ${T[0].name}.`:'';
   default:return ''}
 }
@@ -326,7 +342,7 @@ function renderLobby(a,top){
 function renderGame(a,top){
   const P=S.players[S.cur]||{};const mineTurn=myTurn();
   const g=H.cards.filter(c=>c.k==='g'),v=H.cards.filter(c=>c.k==='v');
-  const canPlay=c=>c.k==='v'||(mineTurn&&!((c.fx==='best'||c.fx==='magic')&&S.die));
+  const PRE=['best','magic','hm','clover','d4','d12','all'];const canPlay=c=>c.k==='v'||(mineTurn&&!(PRE.includes(c.fx)&&S.die));
   const card=(c)=>`<div class="hc c-${c.k}"><span>${esc(c.t)}</span><button data-play="${esc(c.id)}" ${canPlay(c)?'':'disabled'}>Jouer</button></div>`;
   a.innerHTML=top+`
   <div id="board">${CASES.map((c,i)=>{const [r,k]=posOf(i);return `<div class="sq t-${c.t}${P.pos===i?' on':''}" style="grid-area:${r}/${k}"><small>${i+1}</small>${(S.mines||[]).some(x=>x.pos===i)?'<i class="minemark" title="Mine">!</i>':''}${ICON[c.t]}<b>${label(c)}</b><div class="pawns">${S.players.map(q=>q.pos===i?`<span class="pawn" style="background:${q.color}" title="${esc(q.name)}">${esc((q.name[0]||'?').toUpperCase())}</span>`:'').join('')}</div></div>`}).join('')}
@@ -350,7 +366,7 @@ function renderGame(a,top){
     if(c.tg||c.fx==='imit'||c.fx==='opt'){CH={id:c.id,sel:[]};renderOv();return}playCard(c.id,[])});
 }
 function playCard(id,tg,copy,opt){const i=H.cards.findIndex(c=>c.id===id);if(i<0)return;const c=H.cards.splice(i,1)[0];if(c.fx==='opt'&&opt===1)addCard('g');
-  if(c.fx==='drawV')addCard('v');if(c.fx==='draw2'){addCard('g');addCard('g')}if(c.fx==='pal')addCard('g');
+  if(c.fx==='drawV')addCard('v');if(c.fx==='draw2'){addCard('g');addCard('g')}if(c.fx==='pal'||c.fx==='pouce')addCard('g');
   if(c.fx==='imit'&&copy)H.cards.push({k:'v',t:copy,fx:'',v:0,tg:0,id:rid()});
   hideHand=false;CH=null;saveH();act({t:'play',k:c.k,text:c.t,fx:c.fx,v:c.v,tg,copy,opt:c.o&&opt!=null?c.o[opt]:''});sendCounts();render()}
 function renderOv(){
@@ -365,7 +381,7 @@ function renderOv(){
     openOv(`<h2>Qui vises-tu ?</h2><p>${esc(c.t)}</p><div class="tgl">${others.map(p=>`<button class="tg${CH.sel.includes(p.id)?' on':''}" data-tg="${esc(p.id)}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <small>case ${p.pos+1}</small></button>`).join('')}</div>
       <div class="row" style="margin-top:14px"><button id="chok" ${CH.sel.length===need?'':'disabled'}>Jouer la carte</button><button class="ghost" id="chx">Annuler</button></div>${need>1?`<p class="note">Choisis ${need} joueurs.</p>`:''}`);
     document.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{if(!CH)return;const id=b.dataset.tg;if(CH.sel.includes(id))CH.sel=CH.sel.filter(x=>x!==id);else{CH.sel.push(id);if(CH.sel.length>need)CH.sel.shift()}renderOv()});
-    on('chok',()=>playCard(c.id,CH.sel.slice()));on('chx',()=>{CH=null;renderOv()});return}
+    on('chok',()=>{if(CH)playCard(c.id,CH.sel.slice())});on('chx',()=>{CH=null;renderOv()});return}
   if(S&&S.phase==='end'){const amHost=S.hostId===ME.id;openOv(`<h2>Partie terminée</h2><ol class="rank">${S.finish.map(n=>`<li>${esc(n)}</li>`).join('')}</ol>${amHost?'<button id="again" style="width:100%">Nouvelle partie</button>':'<p class="note">Celui qui a lancé la partie peut en relancer une.</p>'}`);on('again',()=>act({t:'lobby'}));return}
   if(S&&S.ov){const o=S.ov,mine=o.pid===ME.id,c=CASES[o.pos];let body='';
     if(o.t==='mine')body=`<p class="big" style="font-size:30px">Boum !</p><p>${esc(o.name)} saute sur la mine de ${esc(o.by)} et recule de 5 cases (case ${o.pos+1}).</p>`;
