@@ -144,8 +144,14 @@ const SRV=(()=>{const s=new URLSearchParams(location.search).get('srv');if(!s)re
 let peer=null,isHost=false,conns={},hostConn=null,code='',S=null,status='',rulesOpen=false,hideHand=false,lastFlash=0,toastT=0,rolling=false;
 let H=LS.get('sp-hand',{cards:[],deal:0,drawnFor:0,bag:{}});
 const saveH=()=>LS.set('sp-hand',H);
-const pick=k=>{let b=H.bag[k];if(!b||!b.length){b=DECK[k].cards.map((_,i)=>i);for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}H.bag[k]=b}return DECK[k].cards[b.pop()]};
-const addCard=k=>H.cards.push({k,t:pick(k),id:rid()});
+/* Vraies cartes de Fabien : t = texte, n = nombre d'exemplaires, fx = effet automatique */
+const REAL={
+ g:[{t:'Pioche une carte violette.',n:20,fx:'drawV'}],
+ v:[]};
+const EXAMPLES=true; /* passer à false quand toutes les vraies cartes sont là */
+const POOL={};for(const k of ['g','v']){POOL[k]=[];for(const c of REAL[k])for(let i=0;i<(c.n||1);i++)POOL[k].push({t:c.t,fx:c.fx||''});if(EXAMPLES||!POOL[k].length)for(const t of DECK[k].cards)POOL[k].push({t,fx:''})}
+const pick=k=>{let b=H.bag[k];if(!b||!b.length||b.some(i=>i>=POOL[k].length)){b=POOL[k].map((_,i)=>i);for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}H.bag[k]=b}return POOL[k][b.pop()]};
+const addCard=k=>{const c=pick(k);H.cards.push({k,t:c.t,fx:c.fx,id:rid()})};
 const me=()=>S&&S.players.find(p=>p.id===ME.id);
 const myTurn=()=>S&&S.phase==='play'&&S.players[S.cur]&&S.players[S.cur].id===ME.id;
 const sendCounts=()=>act({t:'hand',g:H.cards.filter(c=>c.k==='g').length,v:H.cards.filter(c=>c.k==='v').length});
@@ -273,7 +279,7 @@ function renderGame(a,top){
   on('hHide',()=>{hideHand=!hideHand;render()});
   const drawMine=k=>{if(!me())return;addCard(k);saveH();sendCounts();hideHand=false;render()};
   on('dg',()=>drawMine('g'));on('dv',()=>drawMine('v'));
-  a.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const i=H.cards.findIndex(c=>c.id===b.dataset.play);if(i<0)return;const c=H.cards.splice(i,1)[0];saveH();act({t:'play',k:c.k,text:c.t});sendCounts();render()});
+  a.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{const i=H.cards.findIndex(c=>c.id===b.dataset.play);if(i<0)return;const c=H.cards.splice(i,1)[0];if(c.fx==='drawV'){addCard('v');hideHand=false}saveH();act({t:'play',k:c.k,text:c.t});sendCounts();render()});
 }
 function renderOv(){
   if(rulesOpen){openOv(`<h2>Règles des cases</h2>${['donne','bois','pioche','quiz','chif','clap','busy'].map(t=>`<div class="rl"><div class="ovic sm">${ICON[t]}</div><b>${LAB[t]}</b><br>${esc(t==='donne'?'Distribue le nombre de gorgées indiqué aux joueurs de ton choix.':t==='bois'?'Bois le nombre de gorgées indiqué.':t==='pioche'?'Pioche le nombre de cartes vertes indiqué : elles arrivent dans ta main.':RULE(t))}</div>`).join('')}
